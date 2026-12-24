@@ -7,10 +7,17 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:transparent;color:#fff;font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;overflow:hidden;text-align:center}
-#app{width:1080px;transform-origin:top left;background:linear-gradient(#0b1250,#1b1463)}
+#app{width:1080px;transform-origin:top left;}
+header,#fenetre{background:#0f1557}
+section{margin-top:120px;background:#0f1557;border-top:5px solid #b99aff}
+.avatar{display:inline-grid;place-items:center;width:90px;height:90px;border-radius:50%;overflow:hidden;background:#5a46b0;vertical-align:middle;margin-right:16px;flex:none}
+.avatar img,.image img{width:100%;height:100%;object-fit:cover}
+.insigne.image{clip-path:none;background:none}
+.image img{object-fit:contain}
+#historique .avatar{width:64px;height:64px;margin:0}
 header{padding:22px}
 h1{font-size:72px;line-height:1}
-#qui{font-size:40px;color:#cdb4ff;min-height:48px;white-space:nowrap;overflow:hidden}
+#qui{font-size:40px;color:#cdb4ff;min-height:100px;white-space:nowrap;overflow:hidden}
 #fenetre{position:relative;height:260px;overflow:hidden;border-block:5px solid #b99aff}
 #bande{display:flex;width:max-content}
 .case{width:216px;height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:36px;font-weight:700}
@@ -21,27 +28,30 @@ h1{font-size:72px;line-height:1}
 .gagne .choisi{animation:pop .5s 4 alternate}
 @keyframes pop{to{transform:scale(1.18);filter:drop-shadow(0 0 24px var(--c))}}
 h2{font-size:38px;padding-top:14px}
-#historique{display:flex;justify-content:center;min-height:190px;padding:8px}
-#historique .case{height:180px;font-size:28px;gap:4px;width:250px}
+#historique{display:flex;justify-content:center;min-height:276px;padding:8px}
+#historique .case{height:260px;font-size:28px;gap:4px;width:250px}
 #historique .insigne{width:80px;height:86px;font-size:40px}
 #historique small{font-size:26px;max-width:240px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #etat{position:fixed;left:6px;bottom:6px;font:14px sans-serif;background:#000c;padding:4px 8px}
+#etat:empty{display:none}
 </style>
 </head>
 <body>
 <div id="app">
   <header><h1>Nouvel abonné = 1 tour</h1><div id="qui">Abonne-toi pour découvrir ton rang</div></header>
   <div id="fenetre"><div id="bande"></div></div>
-  <h2>Derniers tours</h2>
-  <div id="historique"></div>
+  <section><h2>Derniers tours</h2>
+  <div id="historique"></div></section>
 </div>
 <div id="etat"></div>
 <script>
 // RÉGLAGES : nom, lettre, couleur, chances (le total n'a pas besoin de faire 100)
-const RANGS = [
-  ["Bronze","B","#a8622d",24], ["Argent","A","#8f9bab",22], ["Or","O","#d4a514",19],
-  ["Platine","P","#2fa8b8",15], ["Diamant","D","#2474e0",10], ["Champion","C","#8b4be8",6],
-  ["Grand Champ","GC","#d92c46",3], ["SSL","SSL","#e43fb0",1]
+const RANGS = [ // répartition 2v2 ; SSL fixé à 1 chance sur 300
+  ["Bronze","B","#a8622d",6.96,"bronze"], ["Argent","A","#8f9bab",17.71,"argent"],
+  ["Or","O","#d4a514",27.86,"or"], ["Platine","P","#2fa8b8",22.42,"platine"],
+  ["Diamant","D","#2474e0",16.18,"diamant"], ["Champion","C","#8b4be8",7.67,"champion"],
+  ["Grand Champion","GC","#d92c46",1.2 - 100/300,"grand-champion"],
+  ["SSL","SSL","#e43fb0",100/300,"ssl"]
 ];
 const DUREE = 6000;          // durée d'un tour (ms)
 const PAUSE = 3000;          // temps d'affichage du résultat (ms)
@@ -55,12 +65,27 @@ function tirage() {
   let n = Math.random() * total;
   return RANGS.find(r => (n -= r[3]) < 0) || RANGS[0];
 }
-function carte([nom, lettre, couleur]) {
+function carte([nom, lettre, couleur, , fichier]) {
   const d = document.createElement("div");
   d.className = "case";
   d.style.setProperty("--c", couleur);
   d.innerHTML = `<div class="insigne">${lettre}</div><div>${nom}</div>`;
+  const img = new Image();
+  img.onload = () => { const i = d.querySelector(".insigne"); i.className = "insigne image"; i.replaceChildren(img); };
+  img.src = fichier + ".png";
   return d;
+}
+function avatar(pseudo, photo) {
+  const a = document.createElement("span");
+  a.className = "avatar";
+  a.textContent = pseudo.charAt(0).toUpperCase();
+  if (photo) {
+    const img = new Image();
+    img.referrerPolicy = "no-referrer";
+    img.onload = () => a.replaceChildren(img);
+    img.src = photo;
+  }
+  return a;
 }
 
 let audio;
@@ -79,18 +104,18 @@ function bip(freq, duree) {
 
 const file = [];
 let occupe = false;
-async function ajouter(pseudo) {
-  file.push(pseudo);
+async function ajouter(pseudo, photo) {
+  file.push([pseudo, photo]);
   if (occupe) return;
   occupe = true;
-  while (file.length) await tourner(file.shift());
+  while (file.length) await tourner(...file.shift());
   occupe = false;
 }
 
-async function tourner(pseudo) {
+async function tourner(pseudo, photo) {
   const bande = $("bande"), gagnant = tirage(), INDEX = 40;
   $("fenetre").classList.remove("gagne");
-  $("qui").textContent = "Au tour de " + pseudo;
+  $("qui").replaceChildren(avatar(pseudo, photo), "Au tour de " + pseudo);
   bande.replaceChildren();
   for (let i = 0; i < INDEX + 5; i++) {
     // défilement à parts égales pour le spectacle, le résultat suit les chances
@@ -114,10 +139,11 @@ async function tourner(pseudo) {
   bande.style.transform = `translateX(${fin}px)`;
   anim.cancel();
   $("fenetre").classList.add("gagne");
-  $("qui").textContent = `${pseudo} est ${gagnant[0]} !`;
+  $("qui").replaceChildren(avatar(pseudo, photo), `${pseudo} est ${gagnant[0]} !`);
   bip(1050, 0.6);
   const h = carte(gagnant), nom = document.createElement("small");
   nom.textContent = pseudo;
+  h.prepend(avatar(pseudo, photo));
   h.append(nom);
   $("historique").prepend(h);
   while ($("historique").children.length > 4) $("historique").lastChild.remove();
@@ -138,18 +164,16 @@ function connecter() {
     const id = d.uniqueId || d.nickname;
     if (UN_TOUR_PAR_PERSONNE && dejaVus.has(id)) return;
     dejaVus.add(id);
-    ajouter(d.nickname || id || "un abonné");
+    ajouter(d.nickname || id || "un abonné", d.profilePictureUrl);
   };
   ws.onclose = () => {
-    $("etat").textContent = "TikFinity non connecté. Espace = tour d'essai";
+    $("etat").textContent = "TikFinity non connecté";
     setTimeout(connecter, 3000);
   };
 }
 
 function ajuster() { $("app").style.transform = `scale(${innerWidth / 1080})`; }
 addEventListener("resize", ajuster);
-addEventListener("keydown", e => { if (e.code === "Space") ajouter("Testeur"); });
-addEventListener("click", () => ajouter("Testeur"));
 ajuster();
 RANGS.forEach((r, i) => { if (i > 1 && i < 7) $("bande").append(carte(r)); });
 connecter();
