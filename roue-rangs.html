@@ -21,6 +21,16 @@ body{background:transparent;color:#fff;font-family:"Arial Narrow",Arial,sans-ser
 .insigne.image{clip-path:none;background:none}
 #etat{position:fixed;left:6px;bottom:6px;font:14px sans-serif;background:#000c;padding:4px 8px}
 #etat:empty{display:none}
+/* fond sombre, cadres colorés, lumière du résultat */
+#fenetre{background:radial-gradient(ellipse at 50% 0,#2a2f55,#11132a 60%,#080914);border:4px solid #ffffff1f}
+#qui{background:#0b0c1a}
+.case{width:184px;height:188px;margin:12px 8px;border-radius:16px;border:4px solid var(--c);border-bottom-width:12px;background:linear-gradient(#171a30,#0d0f1e);box-shadow:inset 0 -30px 40px -28px var(--c);text-transform:uppercase;font-size:27px}
+.insigne{width:108px;height:114px;font-size:46px}
+#fenetre::after{left:494px;top:0;width:4px;height:100%;border:0;background:#ffffffb0;z-index:1}
+#fenetre::before{content:"";position:absolute;left:480px;bottom:0;border:16px solid transparent;border-bottom-color:#fff;z-index:2}
+.fini .case{opacity:.35}
+.fini .case.choisi{opacity:1;position:relative;z-index:2;border-color:var(--c);border-radius:16px;background:radial-gradient(circle,#ffffff55,#171a30 75%);box-shadow:0 0 18px 6px #fff,0 0 50px 20px var(--c);transform:scale(1.07);animation:eclat .6s ease-out}
+@keyframes eclat{from{transform:scale(1.25)}to{transform:scale(1.07)}}
 </style>
 </head>
 <body>
@@ -108,7 +118,8 @@ async function tourner(pseudo, photo) {
   for (let i = 0; i < INDEX + 4; i++)
     cases.push(carte(i === INDEX ? gagnant : RANGS[Math.random() * RANGS.length | 0]));
   bande.replaceChildren(...cases);
-  const fin = 500 - (INDEX * 200 + 100);
+  const fin = 496 - (INDEX * 200 + 100);
+  $("fenetre").classList.remove("fini");
   // une seule animation, laissée à la carte graphique : rien n'est recalculé à chaque image
   bande.animate([{transform: "translate3d(0,0,0)"}, {transform: `translate3d(${fin}px,0,0)`}],
     {duration: duree, easing: "cubic-bezier(.33,1,.68,1)", fill: "forwards"});
@@ -119,6 +130,7 @@ async function tourner(pseudo, photo) {
   }
   await attendre(duree);
   cases[INDEX].classList.add("choisi");
+  $("fenetre").classList.add("fini");
   qui.style.setProperty("--c", gagnant[2]);
   qui.replaceChildren(avatar(pseudo, photo), `${pseudo} : ${gagnant[0]} !`);
   note(523, 0, 0.5); note(659, 0.1, 0.5);
