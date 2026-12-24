@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roue des rangs</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;color:#fff;font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;overflow:hidden;text-align:center}
+#app{width:1080px;transform-origin:top left;background:linear-gradient(#0b1250,#1b1463)}
+header{padding:22px}
+h1{font-size:72px;line-height:1}
+#qui{font-size:40px;color:#cdb4ff;min-height:48px;white-space:nowrap;overflow:hidden}
+#fenetre{position:relative;height:260px;overflow:hidden;border-block:5px solid #b99aff}
+#bande{display:flex;width:max-content}
+.case{width:216px;height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:36px;font-weight:700}
+.insigne{width:130px;height:140px;background:var(--c);clip-path:polygon(50% 0,100% 22%,86% 75%,50% 100%,14% 75%,0 22%);display:grid;place-items:center;font-size:66px;color:#fff;text-shadow:0 3px 6px #000a}
+#fenetre::before,#fenetre::after{content:"";position:absolute;left:522px;border:18px solid transparent;z-index:1}
+#fenetre::before{top:0;border-top-color:#fff}
+#fenetre::after{bottom:0;border-bottom-color:#fff}
+.gagne .choisi{animation:pop .5s 4 alternate}
+@keyframes pop{to{transform:scale(1.18);filter:drop-shadow(0 0 24px var(--c))}}
+h2{font-size:38px;padding-top:14px}
+#historique{display:flex;justify-content:center;min-height:190px;padding:8px}
+#historique .case{height:180px;font-size:28px;gap:4px;width:250px}
+#historique .insigne{width:80px;height:86px;font-size:40px}
+#historique small{font-size:26px;max-width:240px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#etat{position:fixed;left:6px;bottom:6px;font:14px sans-serif;background:#000c;padding:4px 8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Nouvel abonné = 1 tour</h1><div id="qui">Abonne-toi pour découvrir ton rang</div></header>
+  <div id="fenetre"><div id="bande"></div></div>
+  <h2>Derniers tours</h2>
+  <div id="historique"></div>
+</div>
+<div id="etat"></div>
+<script>
+// RÉGLAGES : nom, lettre, couleur, chances (le total n'a pas besoin de faire 100)
+const RANGS = [
+  ["Bronze","B","#a8622d",24], ["Argent","A","#8f9bab",22], ["Or","O","#d4a514",19],
+  ["Platine","P","#2fa8b8",15], ["Diamant","D","#2474e0",10], ["Champion","C","#8b4be8",6],
+  ["Grand Champ","GC","#d92c46",3], ["SSL","SSL","#e43fb0",1]
+];
+const DUREE = 6000;          // durée d'un tour (ms)
+const PAUSE = 3000;          // temps d'affichage du résultat (ms)
+const SON = true;
+const UN_TOUR_PAR_PERSONNE = true;
+
+const $ = id => document.getElementById(id);
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+const total = RANGS.reduce((s, r) => s + r[3], 0);
+function tirage() {
+  let n = Math.random() * total;
+  return RANGS.find(r => (n -= r[3]) < 0) || RANGS[0];
+}
+function carte([nom, lettre, couleur]) {
+  const d = document.createElement("div");
+  d.className = "case";
+  d.style.setProperty("--c", couleur);
+  d.innerHTML = `<div class="insigne">${lettre}</div><div>${nom}</div>`;
+  return d;
+}
+
+let audio;
+function bip(freq, duree) {
+  if (!SON) return;
+  try {
+    audio = audio || new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duree);
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + duree);
+  } catch (e) {}
+}
+
+const file = [];
+let occupe = false;
+async function ajouter(pseudo) {
+  file.push(pseudo);
+  if (occupe) return;
+  occupe = true;
+  while (file.length) await tourner(file.shift());
+  occupe = false;
+}
+
+async function tourner(pseudo) {
+  const bande = $("bande"), gagnant = tirage(), INDEX = 40;
+  $("fenetre").classList.remove("gagne");
+  $("qui").textContent = "Au tour de " + pseudo;
+  bande.replaceChildren();
+  for (let i = 0; i < INDEX + 5; i++) {
+    // défilement à parts égales pour le spectacle, le résultat suit les chances
+    const c = carte(i === INDEX ? gagnant : RANGS[Math.random() * RANGS.length | 0]);
+    if (i === INDEX) c.classList.add("choisi");
+    bande.append(c);
+  }
+  const fin = 540 - (INDEX * 216 + 108) + (Math.random() * 160 - 80);
+  const anim = bande.animate(
+    [{transform: "translateX(0)"}, {transform: `translateX(${fin}px)`}],
+    {duration: DUREE, easing: "cubic-bezier(.12,.7,.15,1)", fill: "forwards"});
+  let derniere = 0;
+  (function tic() {
+    if (anim.playState === "finished") return;
+    const x = new DOMMatrix(getComputedStyle(bande).transform).m41;
+    const n = Math.floor((540 - x) / 216);
+    if (n !== derniere) { derniere = n; bip(700, 0.05); }
+    requestAnimationFrame(tic);
+  })();
+  await attendre(DUREE);
+  bande.style.transform = `translateX(${fin}px)`;
+  anim.cancel();
+  $("fenetre").classList.add("gagne");
+  $("qui").textContent = `${pseudo} est ${gagnant[0]} !`;
+  bip(1050, 0.6);
+  const h = carte(gagnant), nom = document.createElement("small");
+  nom.textContent = pseudo;
+  h.append(nom);
+  $("historique").prepend(h);
+  while ($("historique").children.length > 4) $("historique").lastChild.remove();
+  await attendre(PAUSE);
+}
+
+// Connexion à TikFinity (application de bureau, sur le même PC)
+const dejaVus = new Set();
+function connecter() {
+  const ws = new WebSocket("ws://127.0.0.1:21213/");
+  ws.onopen = () => $("etat").textContent = "";
+  ws.onmessage = m => {
+    let msg; try { msg = JSON.parse(m.data); } catch (e) { return; }
+    const d = msg.data || {};
+    const abo = msg.event === "follow" ||
+      (msg.event === "social" && String(d.displayType).includes("follow"));
+    if (!abo) return;
+    const id = d.uniqueId || d.nickname;
+    if (UN_TOUR_PAR_PERSONNE && dejaVus.has(id)) return;
+    dejaVus.add(id);
+    ajouter(d.nickname || id || "un abonné");
+  };
+  ws.onclose = () => {
+    $("etat").textContent = "TikFinity non connecté. Espace = tour d'essai";
+    setTimeout(connecter, 3000);
+  };
+}
+
+function ajuster() { $("app").style.transform = `scale(${innerWidth / 1080})`; }
+addEventListener("resize", ajuster);
+addEventListener("keydown", e => { if (e.code === "Space") ajouter("Testeur"); });
+addEventListener("click", () => ajouter("Testeur"));
+ajuster();
+RANGS.forEach((r, i) => { if (i > 1 && i < 7) $("bande").append(carte(r)); });
+connecter();
+if (new URLSearchParams(location.search).has("essai")) setInterval(() => { if (!occupe) ajouter("Testeur"); }, 2000);
+</script>
+</body>
+</html>
